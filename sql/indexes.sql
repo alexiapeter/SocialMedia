@@ -1,4 +1,4 @@
--- Secondary indexes, one per real query (see benchmark/QUERIES.md).
+-- Secondary indexes, one per benchmark query (Q1-Q8).
 -- username and email are already indexed by their UNIQUE constraints.
 
 -- Q2 users in a city with an interest

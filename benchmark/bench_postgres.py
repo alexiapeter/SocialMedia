@@ -2,7 +2,7 @@
 """PostgreSQL benchmark: loads 1K / 10K / 100K synthetic profiles and times Q1-Q8.
 
 Mirrors bench_mongo.py: same generator and seed, same query parameters, same
-run counts and the same output columns (see benchmark/QUERIES.md).
+run counts and the same output columns.
 
 Usage (from the repo root, with `docker compose up -d` running):
     python benchmark/bench_postgres.py               # 1000 10000 100000
@@ -13,7 +13,7 @@ Environment: PGHOST/PGPORT/PGUSER/PGPASSWORD/PGDATABASE (default
 localhost:5433, social/social/social), RUNS (200), HEAVY_RUNS (30, for the
 aggregation Q4), WARMUP (5).
 
-For each size: recreate the schema (sql/schema.sql), bulk load, build the
+For each size: recreate the schema (sql/schema.sql), bulk load with COPY, build the
 indexes (sql/indexes.sql), measure storage, save EXPLAIN ANALYZE plans, then
 time each query with random parameters.
 WARNING: this drops all tables; after the run they hold the largest data set.
@@ -25,6 +25,8 @@ Output (same columns as bench_mongo.py, so compare.py can merge them):
 """
 
 import csv
+import io
+import json
 import math
 import os
 import random
@@ -52,7 +54,6 @@ PG = dict(
 RUNS = int(os.environ.get("RUNS", 200))
 HEAVY_RUNS = int(os.environ.get("HEAVY_RUNS", 30))
 WARMUP = int(os.environ.get("WARMUP", 5))
-BATCH_SIZE = 5000
 DEFAULT_SIZES = [1_000, 10_000, 100_000]
 RESULTS_DIR = ROOT / "results"
 
@@ -188,18 +189,35 @@ def child_rows(uid, d, interest_ids):
     return interests, education, work, links
 
 
-INSERT_SQL = {
-    "users": "INSERT INTO users (user_id, username, email, display_name, bio, birth_date, "
-             "city, country, latitude, longitude, verified, created_at, updated_at) VALUES %s",
-    "user_stats": "INSERT INTO user_stats (user_id, followers, following, posts) VALUES %s",
-    "privacy_settings": "INSERT INTO privacy_settings (user_id, visibility, show_email, "
-                        "show_birth_date, who_can_message) VALUES %s",
-    "user_interests": "INSERT INTO user_interests (user_id, interest_id) VALUES %s",
-    "user_education": "INSERT INTO user_education (user_id, school, degree, start_year, "
-                      "end_year) VALUES %s",
-    "user_work": "INSERT INTO user_work (user_id, company, title, start_year, end_year) VALUES %s",
-    "user_links": "INSERT INTO user_links (user_id, kind, url) VALUES %s",
+COPY_COLUMNS = {
+    "users": "user_id, username, email, display_name, bio, birth_date, city, country, "
+             "latitude, longitude, verified, created_at, updated_at",
+    "user_stats": "user_id, followers, following, posts",
+    "privacy_settings": "user_id, visibility, show_email, show_birth_date, who_can_message",
+    "user_interests": "user_id, interest_id",
+    "user_education": "user_id, school, degree, start_year, end_year",
+    "user_work": "user_id, company, title, start_year, end_year",
+    "user_links": "user_id, kind, url",
 }
+COPY_ESCAPES = str.maketrans({"\\": "\\\\", "\t": "\\t", "\n": "\\n", "\r": "\\r"})
+
+
+def copy_value(v):
+    """One value in COPY text format."""
+    if v is None:
+        return "\\N"
+    if isinstance(v, bool):
+        return "t" if v else "f"
+    return str(v).translate(COPY_ESCAPES)
+
+
+def copy_rows(cur, table, rows):
+    buf = io.StringIO()
+    for row in rows:
+        buf.write("\t".join(copy_value(v) for v in row))
+        buf.write("\n")
+    buf.seek(0)
+    cur.copy_expert(f"COPY {table} ({COPY_COLUMNS[table]}) FROM STDIN", buf)
 
 
 # ---------------------------------------------------------------------------
@@ -216,7 +234,7 @@ def reset_schema(conn):
 
 def bulk_load(conn, profiles, interest_ids):
     t0 = time.perf_counter()
-    rows = {t: [] for t in INSERT_SQL}
+    rows = {t: [] for t in COPY_COLUMNS}
     for uid, d in enumerate(profiles, start=1):
         rows["users"].append(user_row(uid, d))
         rows["user_stats"].append(stats_row(uid, d))
@@ -228,8 +246,8 @@ def bulk_load(conn, profiles, interest_ids):
         rows["user_links"] += l
 
     with conn.cursor() as cur:
-        for table, sql in INSERT_SQL.items():
-            execute_values(cur, sql, rows[table], page_size=BATCH_SIZE)
+        for table in COPY_COLUMNS:  # parents first, so the foreign keys hold
+            copy_rows(cur, table, rows[table])
         cur.execute("SELECT setval('users_user_id_seq', (SELECT max(user_id) FROM users))")
     return time.perf_counter() - t0, sum(len(r) for r in rows.values()) + len(interest_ids)
 
@@ -258,41 +276,76 @@ def storage_mb(conn):
 # ---------------------------------------------------------------------------
 # Writes
 # ---------------------------------------------------------------------------
-def sql_update_profile(cur, username, interest):
-    """Q7: add an interest, posts + 1, updated_at = now(), in one transaction."""
-    cur.execute("BEGIN")
-    cur.execute("SELECT user_id FROM users WHERE username = %s", (username,))
-    uid = cur.fetchone()[0]
-    cur.execute("INSERT INTO user_interests (user_id, interest_id) "
-                "SELECT %s, interest_id FROM interests WHERE name = %s "
-                "ON CONFLICT DO NOTHING", (uid, interest))
-    cur.execute("UPDATE user_stats SET posts = posts + 1 WHERE user_id = %s", (uid,))
-    cur.execute("UPDATE users SET updated_at = now() WHERE user_id = %s", (uid,))
-    cur.execute("COMMIT")
+# One statement each, so a write is one round trip (like updateOne / insertOne).
+# A single statement is atomic on its own: all its CTEs commit or none do.
+SQL_UPDATE = """
+WITH u AS (SELECT user_id FROM users WHERE username = %(username)s),
+     add_interest AS (
+         INSERT INTO user_interests (user_id, interest_id)
+         SELECT u.user_id, i.interest_id FROM u JOIN interests i ON i.name = %(interest)s
+         ON CONFLICT DO NOTHING),
+     bump_posts AS (
+         UPDATE user_stats s SET posts = s.posts + 1 FROM u WHERE s.user_id = u.user_id)
+UPDATE users SET updated_at = now() FROM u WHERE users.user_id = u.user_id
+"""
+
+SQL_INSERT = """
+WITH u AS (
+         INSERT INTO users (username, email, display_name, bio, birth_date, city, country,
+                            latitude, longitude, verified, created_at, updated_at)
+         VALUES (%(username)s, %(email)s, %(display_name)s, %(bio)s, %(birth_date)s,
+                 %(city)s, %(country)s, %(lat)s, %(lng)s, %(verified)s,
+                 %(created_at)s, %(updated_at)s)
+         RETURNING user_id),
+     s AS (
+         INSERT INTO user_stats (user_id, followers, following, posts)
+         SELECT user_id, %(followers)s, %(following)s, %(posts)s FROM u),
+     p AS (
+         INSERT INTO privacy_settings (user_id, visibility, show_email, show_birth_date,
+                                       who_can_message)
+         SELECT user_id, %(visibility)s, %(show_email)s, %(show_birth_date)s,
+                %(who_can_message)s FROM u),
+     i AS (
+         INSERT INTO user_interests (user_id, interest_id)
+         SELECT u.user_id, i.interest_id
+           FROM u JOIN interests i ON i.name = ANY(%(interests)s::text[])),
+     e AS (
+         INSERT INTO user_education (user_id, school, degree, start_year, end_year)
+         SELECT u.user_id, x.school, x.degree, x."startYear", x."endYear"
+           FROM u, jsonb_to_recordset(%(education)s::jsonb)
+                AS x(school text, degree text, "startYear" int, "endYear" int)),
+     w AS (
+         INSERT INTO user_work (user_id, company, title, start_year, end_year)
+         SELECT u.user_id, x.company, x.title, x."startYear", x."endYear"
+           FROM u, jsonb_to_recordset(%(work)s::jsonb)
+                AS x(company text, title text, "startYear" int, "endYear" int))
+INSERT INTO user_links (user_id, kind, url)
+SELECT u.user_id, x.kind, x.url
+  FROM u, jsonb_to_recordset(%(links)s::jsonb) AS x(kind text, url text)
+"""
 
 
-def sql_insert_profile(cur, d, interest_ids):
-    """Q8: one profile = one transaction with INSERTs into up to 7 tables."""
-    cur.execute("BEGIN")
-    cur.execute("INSERT INTO users (username, email, display_name, bio, birth_date, city, "
-                "country, latitude, longitude, verified, created_at, updated_at) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING user_id",
-                user_row(None, d)[1:])
-    uid = cur.fetchone()[0]
-    cur.execute("INSERT INTO user_stats VALUES (%s, %s, %s, %s)", stats_row(uid, d))
-    cur.execute("INSERT INTO privacy_settings VALUES (%s, %s, %s, %s, %s)", privacy_row(uid, d))
-    interests, education, work, links = child_rows(uid, d, interest_ids)
-    for table, rows in (("user_interests", interests), ("user_education", education),
-                        ("user_work", work), ("user_links", links)):
-        if rows:
-            execute_values(cur, INSERT_SQL[table], rows)
-    cur.execute("COMMIT")
+def insert_params(d):
+    """Q8 parameters: scalar fields as values, the lists as JSON / an array."""
+    lng, lat = d["location"]["geo"]["coordinates"]
+    s, p = d["stats"], d["privacy"]
+    return dict(
+        username=d["username"], email=d["email"], display_name=d["displayName"],
+        bio=d["bio"], birth_date=d["birthDate"].date(), city=d["location"]["city"],
+        country=d["location"]["country"], lat=lat, lng=lng, verified=d["verified"],
+        created_at=d["createdAt"], updated_at=d["updatedAt"],
+        followers=s["followers"], following=s["following"], posts=s["posts"],
+        visibility=p["visibility"], show_email=p["showEmail"],
+        show_birth_date=p["showBirthDate"], who_can_message=p["whoCanMessage"],
+        interests=d["interests"], education=json.dumps(d["education"]),
+        work=json.dumps(d["work"]), links=json.dumps(d["links"]),
+    )
 
 
 # ---------------------------------------------------------------------------
 # Queries with random parameters (same draws as bench_mongo.py)
 # ---------------------------------------------------------------------------
-def make_queries(cur, usernames, size, interest_ids):
+def make_queries(cur, usernames, size):
     city_names = [c[0] for c in CITIES]
     # Q8 inserts new profiles; generated up front so generation is not timed
     new_rng = random.Random(SEED + size)
@@ -322,10 +375,10 @@ def make_queries(cur, usernames, size, interest_ids):
         return fetch(SQL_NEARBY, nearby_params(lng, lat))
 
     def q7(r):
-        return sql_update_profile(cur, r.choice(usernames), r.choice(INTERESTS))
+        cur.execute(SQL_UPDATE, dict(username=r.choice(usernames), interest=r.choice(INTERESTS)))
 
     def q8(_r):
-        return sql_insert_profile(cur, next(new_profiles), interest_ids)
+        cur.execute(SQL_INSERT, insert_params(next(new_profiles)))
 
     # (id, description, function, heavy)
     return [
@@ -395,7 +448,7 @@ def write_csv(path, fieldnames, rows):
 def main():
     sizes = [int(a) for a in sys.argv[1:]] or DEFAULT_SIZES
     conn = psycopg2.connect(connect_timeout=5, **PG)
-    conn.autocommit = True  # Q7/Q8 open their own transactions
+    conn.autocommit = True  # every statement is its own transaction
     with conn.cursor() as cur:
         cur.execute("SHOW server_version")
         version = cur.fetchone()[0]
@@ -428,7 +481,7 @@ def main():
 
         rng = random.Random(SEED)
         with conn.cursor() as cur:
-            for qid, desc, fn, heavy in make_queries(cur, usernames, size, interest_ids):
+            for qid, desc, fn, heavy in make_queries(cur, usernames, size):
                 stats = time_query(fn, HEAVY_RUNS if heavy else RUNS, rng)
                 print(f"  {qid} {desc:<30} mean {stats['mean_ms']:>8.3f}  "
                       f"p50 {stats['p50_ms']:>8.3f}  p95 {stats['p95_ms']:>8.3f} ms  "

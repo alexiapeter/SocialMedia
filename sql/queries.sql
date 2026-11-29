@@ -93,19 +93,17 @@ SELECT username, city, round(dist_km::numeric, 2) AS dist_km
  ORDER BY dist_km
  LIMIT 20;
 
-\echo '=== Q7 update: add interest, posts + 1, updated_at (transaction) ==='
-BEGIN;
-INSERT INTO user_interests (user_id, interest_id)
-SELECT u.user_id, i.interest_id
-  FROM users u, interests i
- WHERE u.username = 'lea.brown42' AND i.name = 'chess'
-ON CONFLICT DO NOTHING;
-UPDATE user_stats SET posts = posts + 1
- WHERE user_id = (SELECT user_id FROM users WHERE username = 'lea.brown42');
-UPDATE users SET updated_at = now() WHERE username = 'lea.brown42';
-COMMIT;
+\echo '=== Q7 update: add interest, posts + 1, updated_at (one atomic statement, 3 tables) ==='
+WITH u AS (SELECT user_id FROM users WHERE username = 'lea.brown42'),
+     add_interest AS (
+         INSERT INTO user_interests (user_id, interest_id)
+         SELECT u.user_id, i.interest_id FROM u JOIN interests i ON i.name = 'chess'
+         ON CONFLICT DO NOTHING),
+     bump_posts AS (
+         UPDATE user_stats s SET posts = s.posts + 1 FROM u WHERE s.user_id = u.user_id)
+UPDATE users SET updated_at = now() FROM u WHERE users.user_id = u.user_id;
 
-\echo '=== Q8 create a profile: one transaction over 7 tables ==='
+\echo '=== Q8 create a profile: one atomic statement over 7 tables ==='
 BEGIN;
 WITH u AS (
     INSERT INTO users (username, email, display_name, bio, birth_date, city,
