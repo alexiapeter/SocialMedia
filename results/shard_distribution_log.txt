@@ -1,0 +1,53 @@
+shard already added: shard1RS/shard1:27017
+shard already added: shard2RS/shard2:27017
+
+sharded social.profiles on { username: "hashed" }
+unique index { username: 1 }: created
+unique index { email: 1 }: refused -> Index build failed: 8529e8b7-d789-4534-98c6-d749d8dd53d7: Collection social.profiles ( 49cfd2a3-e9a8-47f1-993e-18f475c7ea46 ) :: caused by :: cannot create index with 'unique' or 'prepareUnique' option over { email: 1 } with shard key pattern { username: "hashed" } and collation {}
+  fix: an `emails` collection with _id = email, written with the profile in a transaction
+
+inserted 20000 profiles through mongos in 307 ms
+
+documents per shard:
+  shard1RS: 10,021 docs (50.1 %)
+  shard2RS: 9,979 docs (49.9 %)
+
+chunks per shard:
+  shard1RS: 2 chunk(s)
+  shard2RS: 2 chunk(s)
+
+getShardDistribution():
+Shard shard1RS at shard1RS/shard1:27017
+{
+  data: '3.35MiB',
+  docs: 10021,
+  chunks: 2,
+  'estimated data per chunk': '1.67MiB',
+  'estimated docs per chunk': 5010
+}
+---
+Shard shard2RS at shard2RS/shard2:27017
+{
+  data: '3.34MiB',
+  docs: 9979,
+  chunks: 2,
+  'estimated data per chunk': '1.67MiB',
+  'estimated docs per chunk': 4989
+}
+---
+Totals
+{
+  data: '6.7MiB',
+  docs: 20000,
+  chunks: 4,
+  'Shard shard1RS': [
+    '50.1 % data',
+    '50.1 % docs in cluster',
+    '351B avg obj size on shard'
+  ],
+  'Shard shard2RS': [
+    '49.89 % data',
+    '49.89 % docs in cluster',
+    '351B avg obj size on shard'
+  ]
+}
