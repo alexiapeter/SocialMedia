@@ -3,11 +3,30 @@
 #   docker compose up -d
 #   docker exec -i sm_mongo mongosh social < mongo/01_create_collection.js
 #   docker exec -it sm_mongo mongosh social
+#   docker exec -it sm_postgres psql -U social
 #
 # Replica set and sharded cluster: see cluster/docker-compose.*.yml
 
 services:
-  # postgres: PostgreSQL 16 (sm_postgres) - to be added with the SQL part
+  postgres:
+    image: postgres:16
+    container_name: sm_postgres
+    environment:
+      POSTGRES_USER: social
+      POSTGRES_PASSWORD: social
+      POSTGRES_DB: social
+    ports:
+      # host port 5433: a locally installed PostgreSQL often already owns 5432;
+      # bench_postgres.py connects to localhost:5433
+      - "5433:5432"
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+      - ./sql:/sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U social"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   mongo:
     image: mongo:7.0
@@ -25,4 +44,5 @@ services:
       retries: 10
 
 volumes:
+  pg-data:
   mongo-data:
