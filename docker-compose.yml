@@ -1,0 +1,28 @@
+# Single-node databases for the demo queries and the benchmark.
+#
+#   docker compose up -d
+#   docker exec -i sm_mongo mongosh social < mongo/01_create_collection.js
+#   docker exec -it sm_mongo mongosh social
+#
+# Replica set and sharded cluster: see cluster/docker-compose.*.yml
+
+services:
+  # postgres: PostgreSQL 16 (sm_postgres) - to be added with the SQL part
+
+  mongo:
+    image: mongo:7.0
+    container_name: sm_mongo
+    ports:
+      # host port 27018: a locally installed mongod (e.g. Homebrew) often already
+      # owns 27017; bench_mongo.py connects to mongodb://localhost:27018
+      - "27018:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand({ ping: 1 }).ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  mongo-data:

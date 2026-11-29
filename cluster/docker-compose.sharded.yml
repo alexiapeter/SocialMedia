@@ -1,0 +1,44 @@
+# Sharded MongoDB cluster: config server replica set + 2 shards + mongos router.
+# Each replica set has 1 node to fit on a laptop (3 in production).
+#
+#   cd cluster
+#   docker compose -p smsh -f docker-compose.sharded.yml up -d
+#   ./sharding_init.sh
+#   docker exec -i mongos mongosh --quiet < sharding_explain.js
+
+services:
+  configsvr:
+    image: mongo:7.0
+    container_name: configsvr
+    hostname: configsvr
+    command: ["mongod", "--configsvr", "--replSet", "configRS", "--bind_ip_all", "--port", "27017"]
+    volumes: ["config-data:/data/db"]
+
+  shard1:
+    image: mongo:7.0
+    container_name: shard1
+    hostname: shard1
+    command: ["mongod", "--shardsvr", "--replSet", "shard1RS", "--bind_ip_all", "--port", "27017"]
+    volumes: ["shard1-data:/data/db"]
+
+  shard2:
+    image: mongo:7.0
+    container_name: shard2
+    hostname: shard2
+    command: ["mongod", "--shardsvr", "--replSet", "shard2RS", "--bind_ip_all", "--port", "27017"]
+    volumes: ["shard2-data:/data/db"]
+
+  mongos:
+    image: mongo:7.0
+    container_name: mongos
+    hostname: mongos
+    command: ["mongos", "--configdb", "configRS/configsvr:27017", "--bind_ip_all", "--port", "27017"]
+    ports: ["27030:27017"]
+    depends_on: [configsvr, shard1, shard2]
+    # the config server replica set is initiated by sharding_init.sh after startup
+    restart: on-failure
+
+volumes:
+  config-data:
+  shard1-data:
+  shard2-data:

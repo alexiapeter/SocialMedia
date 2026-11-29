@@ -1,0 +1,40 @@
+# 3-node MongoDB replica set "rs0" (3 data-bearing members, no arbiter).
+#
+#   cd cluster
+#   docker compose -p smrs -f docker-compose.replica.yml up -d
+#   docker exec -i rs1 mongosh < replica_init.js
+#
+# Members reach each other by container name (rs1, rs2, rs3), so the demo
+# scripts are run inside the containers with `docker exec`.
+# Host ports 27021-27023 avoid a clash with sm_mongo on 27017.
+
+x-mongo: &mongo
+  image: mongo:7.0
+  command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--port", "27017"]
+
+services:
+  rs1:
+    <<: *mongo
+    container_name: rs1
+    hostname: rs1
+    ports: ["27021:27017"]
+    volumes: ["rs1-data:/data/db"]
+
+  rs2:
+    <<: *mongo
+    container_name: rs2
+    hostname: rs2
+    ports: ["27022:27017"]
+    volumes: ["rs2-data:/data/db"]
+
+  rs3:
+    <<: *mongo
+    container_name: rs3
+    hostname: rs3
+    ports: ["27023:27017"]
+    volumes: ["rs3-data:/data/db"]
+
+volumes:
+  rs1-data:
+  rs2-data:
+  rs3-data:

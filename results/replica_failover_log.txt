@@ -1,0 +1,23 @@
+== Replica set before failover
+rs1:27017 PRIMARY
+rs2:27017 SECONDARY
+rs3:27017 SECONDARY
+
+== Writing a document with w:"majority"
+ok
+
+Stopping primary rs1 ...
+New primary: rs2 (elected after ~2 s)
+rs1:27017 (not reachable/healthy)
+rs2:27017 PRIMARY
+rs3:27017 SECONDARY
+
+== Data and writes after failover
+majority write from before the failover: present
+write after failover accepted by rs2:27017
+
+Restarting rs1 ...
+== Replica set after rs1 rejoined
+rs1:27017 PRIMARY
+rs2:27017 SECONDARY
+rs3:27017 SECONDARY
