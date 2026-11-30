@@ -1,181 +1,181 @@
 ===== Q1 Full profile by username (100,000 profiles) =====
-Nested Loop  (cost=1.00..48.84 rows=1 width=406) (actual time=0.129..0.132 rows=1 loops=1)
-  Buffers: shared hit=13 read=13
+Nested Loop  (cost=1.00..52.79 rows=1 width=406) (actual time=0.080..0.082 rows=1 loops=1)
+  Buffers: shared hit=10 read=16
   ->  Nested Loop  (cost=0.71..16.75 rows=1 width=234) (actual time=0.017..0.018 rows=1 loops=1)
-        Buffers: shared hit=7
-        ->  Index Scan using users_username_key on users u  (cost=0.42..8.44 rows=1 width=214) (actual time=0.012..0.013 rows=1 loops=1)
+        Buffers: shared hit=4 read=3
+        ->  Index Scan using users_username_key on users u  (cost=0.42..8.44 rows=1 width=214) (actual time=0.012..0.012 rows=1 loops=1)
               Index Cond: ((username)::text = 'lea.brown42'::text)
-              Buffers: shared hit=4
-        ->  Index Scan using user_stats_pkey on user_stats s  (cost=0.29..8.31 rows=1 width=20) (actual time=0.002..0.002 rows=1 loops=1)
+              Buffers: shared hit=2 read=2
+        ->  Index Scan using user_stats_pkey on user_stats s  (cost=0.29..8.31 rows=1 width=20) (actual time=0.003..0.003 rows=1 loops=1)
               Index Cond: (user_id = u.user_id)
-              Buffers: shared hit=3
-  ->  Index Scan using privacy_settings_pkey on privacy_settings p  (cost=0.29..0.35 rows=1 width=26) (actual time=0.007..0.007 rows=1 loops=1)
+              Buffers: shared hit=2 read=1
+  ->  Index Scan using privacy_settings_pkey on privacy_settings p  (cost=0.29..0.35 rows=1 width=26) (actual time=0.002..0.002 rows=1 loops=1)
         Index Cond: (user_id = s.user_id)
         Buffers: shared hit=2 read=1
   SubPlan 1
-    ->  Aggregate  (cost=6.23..6.24 rows=1 width=32) (actual time=0.032..0.032 rows=1 loops=1)
+    ->  Aggregate  (cost=10.18..10.19 rows=1 width=32) (actual time=0.025..0.025 rows=1 loops=1)
           Buffers: shared hit=2 read=3
-          ->  Sort  (cost=6.20..6.21 rows=6 width=7) (actual time=0.029..0.030 rows=2 loops=1)
+          ->  Sort  (cost=10.15..10.16 rows=5 width=7) (actual time=0.022..0.022 rows=2 loops=1)
                 Sort Key: i.name
                 Sort Method: quicksort  Memory: 25kB
                 Buffers: shared hit=2 read=3
-                ->  Hash Join  (cost=4.60..6.12 rows=6 width=7) (actual time=0.022..0.026 rows=2 loops=1)
+                ->  Hash Join  (cost=8.57..10.09 rows=5 width=7) (actual time=0.016..0.018 rows=2 loops=1)
                       Hash Cond: (i.interest_id = ui.interest_id)
                       Buffers: shared hit=2 read=3
                       ->  Seq Scan on interests i  (cost=0.00..1.40 rows=40 width=11) (actual time=0.002..0.004 rows=40 loops=1)
                             Buffers: shared hit=1
-                      ->  Hash  (cost=4.53..4.53 rows=6 width=4) (actual time=0.015..0.015 rows=2 loops=1)
+                      ->  Hash  (cost=8.51..8.51 rows=5 width=4) (actual time=0.009..0.009 rows=2 loops=1)
                             Buckets: 1024  Batches: 1  Memory Usage: 9kB
                             Buffers: shared hit=1 read=3
-                            ->  Index Only Scan using user_interests_pkey on user_interests ui  (cost=0.42..4.53 rows=6 width=4) (actual time=0.013..0.013 rows=2 loops=1)
+                            ->  Index Only Scan using user_interests_pkey on user_interests ui  (cost=0.42..8.51 rows=5 width=4) (actual time=0.007..0.007 rows=2 loops=1)
                                   Index Cond: (user_id = u.user_id)
                                   Heap Fetches: 0
                                   Buffers: shared hit=1 read=3
   SubPlan 2
-    ->  Aggregate  (cost=8.48..8.49 rows=1 width=32) (actual time=0.012..0.013 rows=1 loops=1)
+    ->  Aggregate  (cost=8.48..8.49 rows=1 width=32) (actual time=0.007..0.007 rows=1 loops=1)
           Buffers: shared read=3
-          ->  Sort  (cost=8.47..8.47 rows=2 width=30) (actual time=0.012..0.012 rows=0 loops=1)
+          ->  Sort  (cost=8.47..8.47 rows=2 width=30) (actual time=0.006..0.006 rows=0 loops=1)
                 Sort Key: e.start_year
                 Sort Method: quicksort  Memory: 25kB
                 Buffers: shared read=3
-                ->  Index Scan using idx_user_education_user on user_education e  (cost=0.42..8.46 rows=2 width=30) (actual time=0.010..0.010 rows=0 loops=1)
+                ->  Index Scan using idx_user_education_user on user_education e  (cost=0.42..8.46 rows=2 width=30) (actual time=0.005..0.005 rows=0 loops=1)
                       Index Cond: (user_id = u.user_id)
                       Buffers: shared read=3
   SubPlan 3
-    ->  Aggregate  (cost=8.52..8.53 rows=1 width=32) (actual time=0.038..0.038 rows=1 loops=1)
+    ->  Aggregate  (cost=8.52..8.53 rows=1 width=32) (actual time=0.013..0.014 rows=1 loops=1)
           Buffers: shared hit=1 read=3
-          ->  Sort  (cost=8.50..8.51 rows=3 width=31) (actual time=0.031..0.031 rows=3 loops=1)
+          ->  Sort  (cost=8.50..8.50 rows=3 width=31) (actual time=0.009..0.009 rows=3 loops=1)
                 Sort Key: w.start_year
                 Sort Method: quicksort  Memory: 25kB
                 Buffers: shared hit=1 read=3
-                ->  Index Scan using idx_user_work_user on user_work w  (cost=0.42..8.47 rows=3 width=31) (actual time=0.013..0.014 rows=3 loops=1)
+                ->  Index Scan using idx_user_work_user on user_work w  (cost=0.42..8.47 rows=3 width=31) (actual time=0.006..0.007 rows=3 loops=1)
                       Index Cond: (user_id = u.user_id)
                       Buffers: shared hit=1 read=3
   SubPlan 4
-    ->  Aggregate  (cost=8.47..8.48 rows=1 width=32) (actual time=0.014..0.014 rows=1 loops=1)
+    ->  Aggregate  (cost=8.47..8.48 rows=1 width=32) (actual time=0.007..0.008 rows=1 loops=1)
           Buffers: shared hit=1 read=3
-          ->  Index Scan using idx_user_links_user on user_links l  (cost=0.42..8.46 rows=2 width=51) (actual time=0.011..0.011 rows=2 loops=1)
+          ->  Index Scan using idx_user_links_user on user_links l  (cost=0.42..8.46 rows=2 width=51) (actual time=0.005..0.005 rows=2 loops=1)
                 Index Cond: (user_id = u.user_id)
                 Buffers: shared hit=1 read=3
 Planning:
-  Buffers: shared hit=208 read=6
-Planning Time: 0.551 ms
-Execution Time: 0.198 ms
+  Buffers: shared hit=198 read=6
+Planning Time: 0.414 ms
+Execution Time: 0.113 ms
 
 ===== Q2 Users in city with interest (100,000 profiles) =====
-Limit  (cost=127.89..367.01 rows=20 width=37) (actual time=0.620..1.573 rows=20 loops=1)
+Limit  (cost=127.89..368.82 rows=20 width=37) (actual time=0.360..0.958 rows=20 loops=1)
   Buffers: shared hit=1911 read=13
-  ->  Nested Loop  (cost=127.89..6918.89 rows=568 width=37) (actual time=0.619..1.571 rows=20 loops=1)
+  ->  Nested Loop  (cost=127.89..6958.39 rows=567 width=37) (actual time=0.360..0.956 rows=20 loops=1)
         Buffers: shared hit=1911 read=13
-        ->  Nested Loop  (cost=127.59..2814.17 rows=11248 width=8) (actual time=0.615..0.840 rows=592 loops=1)
+        ->  Nested Loop  (cost=127.59..2846.17 rows=11248 width=8) (actual time=0.357..0.494 rows=592 loops=1)
               Buffers: shared hit=135 read=13
-              ->  Seq Scan on interests i  (cost=0.00..1.50 rows=1 width=4) (actual time=0.003..0.003 rows=1 loops=1)
+              ->  Seq Scan on interests i  (cost=0.00..1.50 rows=1 width=4) (actual time=0.002..0.002 rows=1 loops=1)
                     Filter: ((name)::text = 'photography'::text)
                     Rows Removed by Filter: 2
                     Buffers: shared hit=1
-              ->  Bitmap Heap Scan on user_interests ui  (cost=127.59..2700.19 rows=11248 width=12) (actual time=0.610..0.793 rows=592 loops=1)
+              ->  Bitmap Heap Scan on user_interests ui  (cost=127.59..2732.19 rows=11248 width=12) (actual time=0.353..0.462 rows=592 loops=1)
                     Recheck Cond: (interest_id = i.interest_id)
                     Heap Blocks: exact=134
                     Buffers: shared hit=134 read=13
-                    ->  Bitmap Index Scan on idx_user_interests_interest  (cost=0.00..124.78 rows=11248 width=0) (actual time=0.341..0.342 rows=11202 loops=1)
+                    ->  Bitmap Index Scan on idx_user_interests_interest  (cost=0.00..124.78 rows=11248 width=0) (actual time=0.197..0.197 rows=11202 loops=1)
                           Index Cond: (interest_id = i.interest_id)
                           Buffers: shared read=13
-        ->  Index Scan using users_pkey on users u  (cost=0.29..0.36 rows=1 width=45) (actual time=0.001..0.001 rows=0 loops=592)
+        ->  Index Scan using users_pkey on users u  (cost=0.29..0.37 rows=1 width=45) (actual time=0.001..0.001 rows=0 loops=592)
               Index Cond: (user_id = ui.user_id)
               Filter: ((city)::text = 'Paris'::text)
               Rows Removed by Filter: 1
               Buffers: shared hit=1776
 Planning:
   Buffers: shared hit=16 read=2
-Planning Time: 0.192 ms
-Execution Time: 1.589 ms
+Planning Time: 0.162 ms
+Execution Time: 0.970 ms
 
 ===== Q4 Top-5 interests per country (100,000 profiles) =====
-Limit  (cost=12416.77..12416.79 rows=5 width=15) (actual time=29.500..33.768 rows=5 loops=1)
-  Buffers: shared hit=32974 read=1736 written=1230
-  ->  Sort  (cost=12416.77..12416.87 rows=40 width=15) (actual time=29.499..33.766 rows=5 loops=1)
+Limit  (cost=12418.39..12418.41 rows=5 width=15) (actual time=23.462..26.167 rows=5 loops=1)
+  Buffers: shared hit=32978 read=1736 written=1457
+  ->  Sort  (cost=12418.39..12418.49 rows=40 width=15) (actual time=23.462..26.166 rows=5 loops=1)
         Sort Key: (count(*)) DESC
         Sort Method: top-N heapsort  Memory: 25kB
-        Buffers: shared hit=32974 read=1736 written=1230
-        ->  Finalize GroupAggregate  (cost=12405.97..12416.11 rows=40 width=15) (actual time=29.458..33.759 rows=40 loops=1)
+        Buffers: shared hit=32978 read=1736 written=1457
+        ->  Finalize GroupAggregate  (cost=12407.59..12417.73 rows=40 width=15) (actual time=23.423..26.160 rows=40 loops=1)
               Group Key: i.name
-              Buffers: shared hit=32974 read=1736 written=1230
-              ->  Gather Merge  (cost=12405.97..12415.31 rows=80 width=15) (actual time=29.453..33.742 rows=120 loops=1)
+              Buffers: shared hit=32978 read=1736 written=1457
+              ->  Gather Merge  (cost=12407.59..12416.93 rows=80 width=15) (actual time=23.419..26.141 rows=120 loops=1)
                     Workers Planned: 2
                     Workers Launched: 2
-                    Buffers: shared hit=32974 read=1736 written=1230
-                    ->  Sort  (cost=11405.95..11406.05 rows=40 width=15) (actual time=24.300..24.303 rows=40 loops=3)
+                    Buffers: shared hit=32978 read=1736 written=1457
+                    ->  Sort  (cost=11407.57..11407.67 rows=40 width=15) (actual time=20.460..20.462 rows=40 loops=3)
                           Sort Key: i.name
                           Sort Method: quicksort  Memory: 26kB
-                          Buffers: shared hit=32974 read=1736 written=1230
+                          Buffers: shared hit=32978 read=1736 written=1457
                           Worker 0:  Sort Method: quicksort  Memory: 26kB
                           Worker 1:  Sort Method: quicksort  Memory: 26kB
-                          ->  Partial HashAggregate  (cost=11404.49..11404.89 rows=40 width=15) (actual time=24.251..24.256 rows=40 loops=3)
+                          ->  Partial HashAggregate  (cost=11406.11..11406.51 rows=40 width=15) (actual time=20.433..20.436 rows=40 loops=3)
                                 Group Key: i.name
                                 Batches: 1  Memory Usage: 24kB
-                                Buffers: shared hit=32958 read=1736 written=1230
+                                Buffers: shared hit=32962 read=1736 written=1457
                                 Worker 0:  Batches: 1  Memory Usage: 24kB
                                 Worker 1:  Batches: 1  Memory Usage: 24kB
-                                ->  Hash Join  (cost=115.55..11311.44 rows=18609 width=7) (actual time=0.661..22.088 rows=15037 loops=3)
+                                ->  Hash Join  (cost=114.15..11314.75 rows=18272 width=7) (actual time=0.423..18.926 rows=15037 loops=3)
                                       Hash Cond: (ui.interest_id = i.interest_id)
-                                      Buffers: shared hit=32958 read=1736 written=1230
-                                      ->  Nested Loop  (cost=113.65..11255.52 rows=18609 width=4) (actual time=0.603..20.060 rows=15037 loops=3)
-                                            Buffers: shared hit=32927 read=1736 written=1230
-                                            ->  Parallel Bitmap Heap Scan on users u  (cost=113.23..5935.79 rows=4136 width=8) (actual time=0.567..4.071 rows=3321 loops=3)
+                                      Buffers: shared hit=32962 read=1736 written=1457
+                                      ->  Nested Loop  (cost=112.25..11259.80 rows=18272 width=4) (actual time=0.394..17.601 rows=15037 loops=3)
+                                            Buffers: shared hit=32931 read=1736 written=1457
+                                            ->  Parallel Bitmap Heap Scan on users u  (cost=111.83..6040.82 rows=4061 width=8) (actual time=0.377..2.395 rows=3321 loops=3)
                                                   Recheck Cond: ((country)::text = 'Romania'::text)
-                                                  Heap Blocks: exact=2283
-                                                  Buffers: shared hit=4759 read=10
-                                                  ->  Bitmap Index Scan on idx_users_country  (cost=0.00..110.75 rows=9927 width=0) (actual time=1.219..1.219 rows=9963 loops=1)
+                                                  Heap Blocks: exact=2009
+                                                  Buffers: shared hit=4763 read=10
+                                                  ->  Bitmap Index Scan on idx_users_country  (cost=0.00..109.39 rows=9747 width=0) (actual time=0.703..0.703 rows=9963 loops=1)
                                                         Index Cond: ((country)::text = 'Romania'::text)
                                                         Buffers: shared read=10
-                                            ->  Index Only Scan using user_interests_pkey on user_interests ui  (cost=0.42..1.23 rows=6 width=12) (actual time=0.004..0.004 rows=5 loops=9963)
+                                            ->  Index Only Scan using user_interests_pkey on user_interests ui  (cost=0.42..1.24 rows=5 width=12) (actual time=0.004..0.004 rows=5 loops=9963)
                                                   Index Cond: (user_id = u.user_id)
                                                   Heap Fetches: 0
-                                                  Buffers: shared hit=28168 read=1726 written=1230
-                                      ->  Hash  (cost=1.40..1.40 rows=40 width=11) (actual time=0.024..0.024 rows=40 loops=3)
+                                                  Buffers: shared hit=28168 read=1726 written=1457
+                                      ->  Hash  (cost=1.40..1.40 rows=40 width=11) (actual time=0.016..0.016 rows=40 loops=3)
                                             Buckets: 1024  Batches: 1  Memory Usage: 10kB
                                             Buffers: shared hit=3
-                                            ->  Seq Scan on interests i  (cost=0.00..1.40 rows=40 width=11) (actual time=0.012..0.014 rows=40 loops=3)
+                                            ->  Seq Scan on interests i  (cost=0.00..1.40 rows=40 width=11) (actual time=0.008..0.010 rows=40 loops=3)
                                                   Buffers: shared hit=3
 Planning:
   Buffers: shared hit=21
-Planning Time: 0.246 ms
-Execution Time: 33.836 ms
+Planning Time: 0.168 ms
+Execution Time: 26.221 ms
 
 ===== Q5 Full-text search (100,000 profiles) =====
-Limit  (cost=6496.36..6496.41 rows=20 width=33) (actual time=11.658..11.662 rows=20 loops=1)
-  Buffers: shared hit=5459
-  ->  Sort  (cost=6496.36..6541.28 rows=17970 width=33) (actual time=11.657..11.658 rows=20 loops=1)
+Limit  (cost=6562.78..6562.83 rows=20 width=33) (actual time=7.756..7.758 rows=20 loops=1)
+  Buffers: shared hit=5516
+  ->  Sort  (cost=6562.78..6607.25 rows=17787 width=33) (actual time=7.756..7.757 rows=20 loops=1)
         Sort Key: (ts_rank('{0.2,0.2,0.2,1}'::real[], users.search_doc, '''photograph'''::tsquery)) DESC
         Sort Method: top-N heapsort  Memory: 26kB
-        Buffers: shared hit=5459
-        ->  Bitmap Heap Scan on users  (cost=127.63..6018.18 rows=17970 width=33) (actual time=1.999..9.925 rows=18002 loops=1)
+        Buffers: shared hit=5516
+        ->  Bitmap Heap Scan on users  (cost=126.67..6089.47 rows=17787 width=33) (actual time=1.114..6.548 rows=18002 loops=1)
               Recheck Cond: (search_doc @@ '''photograph'''::tsquery)
-              Heap Blocks: exact=5453
-              Buffers: shared hit=5459
-              ->  Bitmap Index Scan on idx_users_fts  (cost=0.00..123.14 rows=17970 width=0) (actual time=1.513..1.514 rows=18002 loops=1)
+              Heap Blocks: exact=5510
+              Buffers: shared hit=5516
+              ->  Bitmap Index Scan on idx_users_fts  (cost=0.00..122.22 rows=17787 width=0) (actual time=0.739..0.739 rows=18002 loops=1)
                     Index Cond: (search_doc @@ '''photograph'''::tsquery)
                     Buffers: shared hit=6
 Planning:
-  Buffers: shared hit=6
-Planning Time: 0.229 ms
-Execution Time: 11.684 ms
+  Buffers: shared hit=4
+Planning Time: 0.092 ms
+Execution Time: 7.771 ms
 
 ===== Q6 Nearby users (10 km) (100,000 profiles) =====
-Limit  (cost=704.37..704.42 rows=20 width=33) (actual time=2.779..2.782 rows=20 loops=1)
-  Buffers: shared hit=1835 read=16 written=14
-  ->  Sort  (cost=704.37..704.51 rows=57 width=33) (actual time=2.778..2.780 rows=20 loops=1)
+Limit  (cost=725.50..725.55 rows=20 width=33) (actual time=1.558..1.560 rows=20 loops=1)
+  Buffers: shared hit=1859 read=16 written=15
+  ->  Sort  (cost=725.50..725.64 rows=59 width=33) (actual time=1.558..1.559 rows=20 loops=1)
         Sort Key: (('12742'::double precision * asin(sqrt((power(sin((radians((users.latitude - '48.8566'::double precision)) / '2'::double precision)), '2'::double precision) + (('0.6579458609946129'::double precision * cos(radians(users.latitude))) * power(sin((radians((users.longitude - '2.3522'::double precision)) / '2'::double precision)), '2'::double precision)))))))
         Sort Method: top-N heapsort  Memory: 27kB
-        Buffers: shared hit=1835 read=16 written=14
-        ->  Bitmap Heap Scan on users  (cost=100.66..702.85 rows=57 width=33) (actual time=0.551..2.602 rows=1751 loops=1)
+        Buffers: shared hit=1859 read=16 written=15
+        ->  Bitmap Heap Scan on users  (cost=101.35..723.93 rows=59 width=33) (actual time=0.360..1.437 rows=1751 loops=1)
               Recheck Cond: ((latitude >= '48.76650990990991'::double precision) AND (latitude <= '48.946690090090094'::double precision) AND (longitude >= '2.2152737034291827'::double precision) AND (longitude <= '2.489126296570817'::double precision))
               Filter: (('12742'::double precision * asin(sqrt((power(sin((radians((latitude - '48.8566'::double precision)) / '2'::double precision)), '2'::double precision) + (('0.6579458609946129'::double precision * cos(radians(latitude))) * power(sin((radians((longitude - '2.3522'::double precision)) / '2'::double precision)), '2'::double precision)))))) <= '10'::double precision)
               Rows Removed by Filter: 471
-              Heap Blocks: exact=1835
-              Buffers: shared hit=1835 read=16 written=14
-              ->  Bitmap Index Scan on idx_users_lat_lon  (cost=0.00..100.64 rows=171 width=0) (actual time=0.371..0.371 rows=2222 loops=1)
+              Heap Blocks: exact=1859
+              Buffers: shared hit=1859 read=16 written=15
+              ->  Bitmap Index Scan on idx_users_lat_lon  (cost=0.00..101.33 rows=177 width=0) (actual time=0.233..0.233 rows=2222 loops=1)
                     Index Cond: ((latitude >= '48.76650990990991'::double precision) AND (latitude <= '48.946690090090094'::double precision) AND (longitude >= '2.2152737034291827'::double precision) AND (longitude <= '2.489126296570817'::double precision))
-                    Buffers: shared read=16 written=14
-Planning Time: 0.157 ms
-Execution Time: 2.801 ms
+                    Buffers: shared read=16 written=15
+Planning Time: 0.080 ms
+Execution Time: 1.573 ms

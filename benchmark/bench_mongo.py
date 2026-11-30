@@ -28,7 +28,7 @@ import sys
 import time
 from pathlib import Path
 
-from pymongo import ASCENDING, DESCENDING, GEOSPHERE, TEXT, IndexModel, MongoClient
+from pymongo import ASCENDING, GEOSPHERE, TEXT, IndexModel, MongoClient, WriteConcern
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "data"))
@@ -54,8 +54,11 @@ INDEXES = [
     IndexModel([("location.geo", GEOSPHERE)], name="geo_2dsphere"),
     IndexModel([("displayName", TEXT), ("bio", TEXT)], name="text_name_bio",
                weights={"displayName": 5, "bio": 1}),
-    IndexModel([("stats.followers", DESCENDING)], name="followers_desc"),
+    IndexModel([("location.country", ASCENDING)], name="country"),
 ]
+
+# Writes wait for the on-disk journal, like a PostgreSQL commit waits for the WAL flush
+DURABLE = WriteConcern(w=1, j=True)
 
 
 # ---------------------------------------------------------------------------
@@ -101,6 +104,7 @@ def storage_mb(client, coll):
 # ---------------------------------------------------------------------------
 def make_queries(coll, usernames, size):
     city_names = [c[0] for c in CITIES]
+    wcoll = coll.with_options(write_concern=DURABLE)  # Q7, Q8
     # Q8 inserts new, valid profiles; generated up front so generation is not timed
     new_rng = random.Random(SEED + size)
     new_profiles = iter([make_profile(new_rng, size + k) for k in range(WARMUP + RUNS)])
@@ -144,7 +148,7 @@ def make_queries(coll, usernames, size):
         ).limit(20))
 
     def q7(r):
-        return coll.update_one(
+        return wcoll.update_one(
             {"username": r.choice(usernames)},
             {"$addToSet": {"interests": r.choice(INTERESTS)},
              "$inc": {"stats.posts": 1},
@@ -152,7 +156,7 @@ def make_queries(coll, usernames, size):
         )
 
     def q8(_r):
-        return coll.insert_one(next(new_profiles))
+        return wcoll.insert_one(next(new_profiles))
 
     # (id, description, function, heavy)
     return [

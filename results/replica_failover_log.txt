@@ -6,8 +6,8 @@ rs3:27017 SECONDARY
 == Writing a document with w:"majority"
 ok
 
-Stopping primary rs1 ...
-New primary: rs2 (elected after ~2 s)
+Killing primary rs1 (simulated crash) ...
+New primary: rs2 (elected after ~11 s)
 rs1:27017 (not reachable/healthy)
 rs2:27017 PRIMARY
 rs3:27017 SECONDARY

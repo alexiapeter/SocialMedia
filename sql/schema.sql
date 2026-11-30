@@ -1,4 +1,6 @@
--- Relational model of a social media user profile (3NF, 8 tables).
+-- Relational model of a social media user profile (8 tables, normalized).
+-- Two deliberate exceptions to 3NF: country depends on city (kept in users so
+-- Q4 needs no extra join), and search_doc is derived from display_name + bio.
 -- Secondary indexes are in indexes.sql; the benchmark creates them after the
 -- bulk load, which is faster than maintaining them row by row.
 --

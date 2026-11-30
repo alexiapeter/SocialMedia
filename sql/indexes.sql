@@ -19,8 +19,9 @@ CREATE INDEX IF NOT EXISTS idx_user_links_user        ON user_links (user_id);
 -- Q5 full-text search on the generated search_doc column (see schema.sql)
 CREATE INDEX IF NOT EXISTS idx_users_fts ON users USING gin (search_doc);
 
--- Q6 nearby users: plain PostgreSQL has no geo index (PostGIS would add one),
--- so a B-tree on latitude narrows the bounding box before the haversine check.
+-- Q6 nearby users: no spatial extension is used (PostGIS would add a proper
+-- geo index), so a B-tree on (latitude, longitude) narrows the bounding box
+-- before the haversine check.
 CREATE INDEX IF NOT EXISTS idx_users_lat_lon          ON users (latitude, longitude);
 
 ANALYZE;

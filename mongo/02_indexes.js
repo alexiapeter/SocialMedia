@@ -12,7 +12,7 @@ const indexes = [
   [{ "work.company": 1 }, { name: "work_company" }, "Q3 users by company (multikey on embedded array)"],
   [{ "location.geo": "2dsphere" }, { name: "geo_2dsphere" }, "Q6 nearby users"],
   [{ displayName: "text", bio: "text" }, { name: "text_name_bio", weights: { displayName: 5, bio: 1 } }, "Q5 full-text user search"],
-  [{ "stats.followers": -1 }, { name: "followers_desc" }, "popular users"],
+  [{ "location.country": 1 }, { name: "country" }, "Q4 top interests per country ($match)"],
 ];
 
 for (const [key, options, purpose] of indexes) {
