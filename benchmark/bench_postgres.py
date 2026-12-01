@@ -263,6 +263,9 @@ def storage_mb(conn):
     """(data_mb, storage_mb, index_mb). PostgreSQL does not compress rows, so data = storage."""
     with conn.cursor() as cur:
         cur.execute("VACUUM ANALYZE")
+        # flush the freshly loaded data to disk now, so the background
+        # checkpoint does not overlap the timed queries (like fsync in bench_mongo.py)
+        cur.execute("CHECKPOINT")
         cur.execute("SELECT sum(pg_table_size(t::regclass)), sum(pg_indexes_size(t::regclass)) "
                     "FROM unnest(%s::text[]) AS t", (TABLES,))
         table_b, index_b = (float(v) for v in cur.fetchone())

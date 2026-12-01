@@ -1,0 +1,4 @@
+size,db,docs,load_s,index_s,data_mb,storage_mb,index_mb
+1000,postgresql,1000,0.542,0.087,1.41,1.41,0.94
+10000,postgresql,10000,1.523,0.392,11.59,11.59,6.33
+100000,postgresql,100000,15.087,1.55,113.45,113.45,60.44
