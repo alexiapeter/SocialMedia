@@ -10,8 +10,10 @@
 //   location.geo                      -> GeoJSON Point (2dsphere index, nearby users)
 //   posts, followers, messages        -> NOT embedded (unbounded, 16 MB document limit); separate collections
 //
-// validationLevel "moderate": the core fields are enforced, new optional fields
-// can be added at any time without a migration.
+// New optional fields can be added at any time without a migration: the schema
+// does not forbid extra properties (no additionalProperties: false).
+// validationLevel "moderate": inserts and updates of valid documents are checked;
+// updates to documents that were already invalid are not.
 
 const dropped = db.profiles.drop();
 

@@ -15,7 +15,8 @@ aggregation Q4), WARMUP (5).
 
 For each size: recreate the schema (sql/schema.sql), bulk load with COPY, build the
 indexes (sql/indexes.sql), measure storage, save EXPLAIN ANALYZE plans, then
-time each query with random parameters.
+time each query with random parameters. Timed queries run as prepared statements
+(psycopg 3, prepare=True): planned once, so the timings measure execution.
 WARNING: this drops all tables; after the run they hold the largest data set.
 
 Output (same columns as bench_mongo.py, so compare.py can merge them):
@@ -35,8 +36,7 @@ import sys
 import time
 from pathlib import Path
 
-import psycopg2
-from psycopg2.extras import execute_values
+import psycopg
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "data"))
@@ -216,8 +216,8 @@ def copy_rows(cur, table, rows):
     for row in rows:
         buf.write("\t".join(copy_value(v) for v in row))
         buf.write("\n")
-    buf.seek(0)
-    cur.copy_expert(f"COPY {table} ({COPY_COLUMNS[table]}) FROM STDIN", buf)
+    with cur.copy(f"COPY {table} ({COPY_COLUMNS[table]}) FROM STDIN") as copy:
+        copy.write(buf.getvalue())
 
 
 # ---------------------------------------------------------------------------
@@ -227,7 +227,7 @@ def reset_schema(conn):
     """Recreate the 8 tables and fill the interests lookup; returns {name: id}."""
     with conn.cursor() as cur:
         cur.execute((ROOT / "sql" / "schema.sql").read_text(encoding="utf-8"))
-        execute_values(cur, "INSERT INTO interests (name) VALUES %s", [(n,) for n in INTERESTS])
+        cur.executemany("INSERT INTO interests (name) VALUES (%s)", [(n,) for n in INTERESTS])
         cur.execute("SELECT name, interest_id FROM interests")
         return dict(cur.fetchall())
 
@@ -263,8 +263,11 @@ def storage_mb(conn):
     """(data_mb, storage_mb, index_mb). PostgreSQL does not compress rows, so data = storage."""
     with conn.cursor() as cur:
         cur.execute("VACUUM ANALYZE")
+        # flush the freshly loaded data to disk now, so the background
+        # checkpoint does not overlap the timed queries (like fsync in bench_mongo.py)
+        cur.execute("CHECKPOINT")
         cur.execute("SELECT sum(pg_table_size(t::regclass)), sum(pg_indexes_size(t::regclass)) "
-                    "FROM unnest(%s) AS t", (TABLES,))
+                    "FROM unnest(%s::text[]) AS t", (TABLES,))
         table_b, index_b = (float(v) for v in cur.fetchone())
 
     def mb(b):
@@ -351,8 +354,10 @@ def make_queries(cur, usernames, size):
     new_rng = random.Random(SEED + size)
     new_profiles = iter([make_profile(new_rng, size + k) for k in range(WARMUP + RUNS)])
 
+    # prepare=True: each query is parsed and planned once (server-side prepared
+    # statement) and the plan is reused on every later run, like MongoDB's plan cache
     def fetch(sql, params):
-        cur.execute(sql, params)
+        cur.execute(sql, params, prepare=True)
         return cur.fetchall()
 
     def q1(r):
@@ -375,10 +380,11 @@ def make_queries(cur, usernames, size):
         return fetch(SQL_NEARBY, nearby_params(lng, lat))
 
     def q7(r):
-        cur.execute(SQL_UPDATE, dict(username=r.choice(usernames), interest=r.choice(INTERESTS)))
+        cur.execute(SQL_UPDATE, dict(username=r.choice(usernames), interest=r.choice(INTERESTS)),
+                    prepare=True)
 
     def q8(_r):
-        cur.execute(SQL_INSERT, insert_params(next(new_profiles)))
+        cur.execute(SQL_INSERT, insert_params(next(new_profiles)), prepare=True)
 
     # (id, description, function, heavy)
     return [
@@ -426,7 +432,8 @@ def save_explains(conn, size, usernames):
         ("Q6 Nearby users (10 km)", SQL_NEARBY, nearby_params(lng, lat)),
     ]
     out = []
-    with conn.cursor() as cur:
+    # client-side binding: the plans are shown with the literal values filled in
+    with psycopg.ClientCursor(conn) as cur:
         for name, sql, params in plans:
             cur.execute("EXPLAIN (ANALYZE, BUFFERS) " + sql, params)
             out.append(f"===== {name} ({size:,} profiles) =====")
@@ -447,8 +454,8 @@ def write_csv(path, fieldnames, rows):
 
 def main():
     sizes = [int(a) for a in sys.argv[1:]] or DEFAULT_SIZES
-    conn = psycopg2.connect(connect_timeout=5, **PG)
-    conn.autocommit = True  # every statement is its own transaction
+    # autocommit: every statement is its own transaction
+    conn = psycopg.connect(connect_timeout=5, autocommit=True, **PG)
     with conn.cursor() as cur:
         cur.execute("SHOW server_version")
         version = cur.fetchone()[0]

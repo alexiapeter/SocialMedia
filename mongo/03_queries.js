@@ -110,7 +110,7 @@ run("Q6", `users within 10 km of ${P.city}`, () => db.profiles.find({ "location.
 
 // ---------------------------------------------------------------------------
 // Q7 - update a profile: one atomic single-document update
-// (SQL: transaction with SELECT + INSERT + 2 UPDATEs)
+// (SQL: one statement whose CTEs touch 3 tables, see sql/queries.sql)
 // ---------------------------------------------------------------------------
 run("Q7", `add interest + bump counters for ${P.username}`, () => db.profiles.updateOne(
   { username: P.username },
@@ -118,7 +118,7 @@ run("Q7", `add interest + bump counters for ${P.username}`, () => db.profiles.up
 ));
 
 // ---------------------------------------------------------------------------
-// Q8 - create a profile: one insertOne (SQL: transaction over up to 7 tables)
+// Q8 - create a profile: one insertOne (SQL: one statement inserting into up to 7 tables)
 // The demo profile is removed afterwards so the data set stays unchanged.
 // ---------------------------------------------------------------------------
 const newUsername = "demo_" + Date.now();

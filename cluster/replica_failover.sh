@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # cluster/replica_failover.sh
-# Stops the current primary, watches the automatic election, checks that a
+# Kills the current primary (a crash, no clean step-down), watches the automatic election, checks that a
 # w:"majority" write survived, then restarts the old primary (rs1 has priority 2,
 # so it catches up from the oplog and becomes primary again).
 #
@@ -44,8 +44,8 @@ echo "== Writing a document with w:\"majority\""
 msh "$RS_URI" --eval 'db.failover_test.replaceOne({ _id: "before-failover" }, { at: new Date() }, { upsert: true, writeConcern: { w: "majority" } }); print("ok")'
 
 echo
-echo "Stopping primary $OLD ..."
-docker stop "$OLD" >/dev/null
+echo "Killing primary $OLD (simulated crash) ..."
+docker kill "$OLD" >/dev/null
 START=$(date +%s)
 
 NEW=""
